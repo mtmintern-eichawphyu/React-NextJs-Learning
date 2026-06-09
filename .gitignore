@@ -1,0 +1,23 @@
+# node_modules တွေကို လုံးဝ မဖတ်ဖို့ တားမြစ်ခြင်း
+node_modules/
+**/node_modules/
+
+# လိုကယ်က စမ်းသပ်ဖိုင်များကို ကျော်ခိုင်းခြင်း
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Build ထွက်လာမည့် ဖိုဒါများကို ကျော်ခြင်း
+dist/
+build/
+
+# IDE settings များ
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
