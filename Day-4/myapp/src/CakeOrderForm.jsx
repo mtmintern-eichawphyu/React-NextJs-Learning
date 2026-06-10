@@ -1,181 +1,163 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-const cakeSchema = z.object({
-  cakename: z.string().min(3, "Cakename must be at least 3 characters"),
-  price: z.coerce.number().gt(0, "Price must be greater than zero"),
-  quantity: z.coerce.number().int().gt(0, "Quantity must be greater than zero")
+const customerSchema = z.object({
+  customerName: z.string().min(2, "Customer name must be at least 2 characters"),
+  phone: z.string().regex(/^[0-9]+$/, "Phone number must contain only digits").min(11, "Phone number must be at least 11 digits"),
+  address: z.string().min(3, "Address must be at least 5 characters"),
+  note: z.string().optional()
 });
 
-export function OrderForm() {
-  const [orders, setOrders] = useState(() => {
-    const savedOrders = localStorage.getItem("cake_orders");
-    return savedOrders ? JSON.parse(savedOrders) : [];
-  });
-
+export function OrderForm({ orders, setOrders, quantities, setQuantities, cakeMenu }) {
   const [editingId, setEditingId] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    setValue,
-    formState: { errors }
-  } = useForm({
-    resolver: zodResolver(cakeSchema), 
+  const { 
+    register, 
+    handleSubmit, 
+    reset, 
+    setValue, 
+    formState: { errors } } = useForm({
+    resolver: zodResolver(customerSchema),
     mode: "onChange"
   });
 
-  useEffect(() => {
-    localStorage.setItem("cake_orders", JSON.stringify(orders));
-  }, [orders]);
-
-  const totalEarnings = orders.reduce(
-    (sum, order) => sum + order.price * order.quantity,
-    0
-  );
-
-  const totalItemsSold = orders.reduce((sum, order) => sum + order.quantity, 0);
-
   const filteredOrders = orders.filter((order) =>
-    order.cakename.toLowerCase().includes(searchQuery.toLowerCase())
+    order.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    order.items.some(item => item.name.toLowerCase().includes(searchQuery.toLowerCase()))
   );
+
+  const onOrderSubmit = (customerData) => {
+    const selectedItems = cakeMenu.map(cake => ({
+      id: cake.id,
+      name: cake.name,
+      price: cake.price,
+      quantity: quantities[cake.id] || 0
+    })).filter(item => item.quantity > 0);
+
+    if (selectedItems.length === 0) {
+      alert("⚠️ Please go to 'Cake Menu' tab and select at least one cake first!");
+      return;
+    }
+
+    const totalQty = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
+    const totalPrice = selectedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+   const finalOrder = {
+  ...customerData,
+  items: selectedItems,
+  totalQty,
+  totalPrice,
+};
+    if (editingId) {
+      setOrders(orders.map((o) => o.id === editingId ? { ...o, ...finalOrder } : o));
+      setEditingId(null);
+    } else {
+      setOrders([...orders, { ...finalOrder, id: crypto.randomUUID() }]);
+    }
+    reset();
+    setQuantities({ c1: 0, c2: 0, c3: 0, c4: 0 });
+    alert("🎉 Order Placed Successfully!");
+  };
 
   const startEdit = (order) => {
     setEditingId(order.id);
-    setValue("cakename", order.cakename);
-    setValue("price", order.price);
-    setValue("quantity", order.quantity);
-  };
-
-  const onOrderSubmit = (data) => {
-    if (editingId) {
-      const updatedOrders = orders.map((order) =>
-        order.id === editingId ? { ...order, ...data } : order
-      );
-      setOrders(updatedOrders);
-      setEditingId(null);
-    } else {
-      const newOrder = { ...data, id: crypto.randomUUID() };
-      setOrders([...orders, newOrder]);
-    }
-    reset(); 
-  };
-
-  const deleteOrder = (id) => {
-    const updatedOrders = orders.filter((order) => order.id !== id);
-    setOrders(updatedOrders);
-    if (editingId === id) setEditingId(null); 
+    setValue("customerName", order.customerName);
+    setValue("phone", order.phone);
+    setValue("address", order.address);
+    setValue("note", order.note || "");
+    
+    const newQtys = { c1: 0, c2: 0, c3: 0, c4: 0 };
+    order.items.forEach(item => { newQtys[item.id] = item.quantity; });
+    setQuantities(newQtys);
   };
 
   return (
-
-    <div style={{ display: "flex", gap: "40px", padding: "20px", fontFamily: "sans-serif" }}>
+    <div className="flex flex-col lg:flex-row gap-8 max-w-6xl mx-auto text-gray-900">
       
-      <div style={{ maxWidth: "400px", flex: "1", border: "2px solid #67390b", borderRadius: "12px", padding: "24px", boxShadow: "0 4px 6px rgba(0,0,0,0.1)", backgroundColor: "#ffffff", height: "fit-content" }}>
-        <form onSubmit={handleSubmit(onOrderSubmit)}>
-          <h2 style={{ color: "#67390b", marginTop: 0, marginBottom: "20px" }}>
-            {editingId ? "📝 Update Order" : "🧁 Cake Order"}
-          </h2>
-      
-          <div style={{ marginBottom: "16px" }}>
-            <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#67390b", textAlign: "left" }}>Item name</label>
-            <input type="text" placeholder="Enter cake name" {...register("cakename")} style={{ width: "90%", padding: "10px", borderRadius: "6px", border: errors.cakename ? "2px solid red" : "1px solid #67390b", outline: "none", display: "block" }} />
-            {errors.cakename && <p style={{ color: "red", fontSize: "13px", margin: "6px 0 0 0", textAlign: "left" }}>⚠️ {errors.cakename.message}</p>}
-          </div>
-
-          <div style={{ marginBottom: "16px" }}>
-            <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#67390b", textAlign: "left" }}>Price</label>
-            <input type="number" placeholder="Enter price" {...register("price")} style={{ width: "90%", padding: "10px", borderRadius: "6px", border: errors.price ? "2px solid red" : "1px solid #67390b", outline: "none", display: "block" }} />
-            {errors.price && <p style={{ color: "red", fontSize: "13px", margin: "6px 0 0 0", textAlign: "left" }}>⚠️ {errors.price.message}</p>}
-          </div>
-
-          <div style={{ marginBottom: "20px" }}>
-            <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#67390b", textAlign: "left" }}>Quantity</label>
-            <input type="number" placeholder="Enter quantity" {...register("quantity")} style={{ width: "90%", padding: "10px", borderRadius: "6px", border: errors.quantity ? "2px solid red" : "1px solid #67390b", outline: "none", display: "block" }} />
-            {errors.quantity && <p style={{ color: "red", fontSize: "13px", margin: "6px 0 0 0", textAlign: "left" }}>⚠️ {errors.quantity.message}</p>}
-          </div>
-
-          <button type="submit" style={{ width: "100%", backgroundColor: editingId ? "#3182ce" : "#67390b", color: "white", padding: "12px", border: "none", borderRadius: "6px", fontWeight: "bold", cursor: "pointer", fontSize: "15px" }}>
-            {editingId ? "Save Changes" : "Submit Order"}
-          </button>
-          
-          {editingId && (
-            <button type="button" onClick={() => { setEditingId(null); reset(); }} style={{ width: "100%", backgroundColor: "#e2e8f0", color: "#4a5568", padding: "10px", border: "none", borderRadius: "6px", fontWeight: "bold", cursor: "pointer", fontSize: "14px", marginTop: "10px" }}>
-              Cancel Edit
+      {/* Left Form */}
+      <div className="w-full lg:w-1/3">
+        <div className="bg-amber-50/90 p-6 rounded-2xl shadow-lg border border-amber-900/20">
+          <form onSubmit={handleSubmit(onOrderSubmit)} className="space-y-4">
+            <h2 className="text-xl font-bold text-amber-900 mb-2">👤 Customer Data</h2>
+            <div>
+              <label className="block font-semibold text-amber-900 text-sm mb-1">Customer Name</label>
+              <input type="text" {...register("customerName")} className="w-full p-2.5 rounded-lg border border-amber-800 outline-none" placeholder="Enter name..." />
+              {errors.customerName && <p className="text-red-500 text-xs mt-1">⚠️ {errors.customerName.message}</p>}
+            </div>
+            <div>
+              <label className="block font-semibold text-amber-900 text-sm mb-1">Phone Number</label>
+              <input type="text" {...register("phone")} className="w-full p-2.5 rounded-lg border border-amber-800 outline-none" placeholder="Enter phone..." />
+              {errors.phone && <p className="text-red-500 text-xs mt-1">⚠️ {errors.phone.message}</p>}
+            </div>
+            <div>
+              <label className="block font-semibold text-amber-900 text-sm mb-1">Delivery Address</label>
+              <textarea rows="2" {...register("address")} className="w-full p-2.5 rounded-lg border border-amber-800 outline-none" placeholder="Enter address..." />
+              {errors.address && <p className="text-red-500 text-xs mt-1">⚠️ {errors.address.message}</p>}
+            </div>
+            <div>
+              <label className="block font-semibold text-amber-900 text-sm mb-1">Note (Optional)</label>
+              <input type="text" {...register("note")} className="w-full p-2.5 rounded-lg border border-amber-800 outline-none" placeholder="Any special requests?..." />
+            </div>
+            <button type="submit" className="w-full py-3 bg-amber-900 hover:bg-amber-800 text-white font-black rounded-lg transition-all shadow-md active:scale-95">
+              {editingId ? "💾 Save Changes" : "🛍️ Place Order"}
             </button>
-          )}
-        </form>
+          </form>
+        </div>
       </div>
 
-      <div style={{ flex: "2" }}>
-        
-        <div style={{ display: "flex", gap: "20px", marginBottom: "24px" }}>
-          
-          <div style={{ flex: "1", backgroundColor: "#fffdfa", border: "1px solid #e2e8f0", borderTop: "4px solid #1bba2b", borderRadius: "10px", padding: "16px", boxShadow: "0 2px 4px rgba(0,0,0,0.02)", textAlign: "left" }}>
-            <span style={{ fontSize: "14px", color: "#718096", fontWeight: "600" }}>💰 Total Revenue</span>
-            <h2 style={{ margin: "8px 0 0 0", color: "#1bba2b", fontSize: "28px" }}>{totalEarnings} MMK</h2>
-          </div>
-
-          <div style={{ flex: "1", backgroundColor: "#fffdfa", border: "1px solid #e2e8f0", borderTop: "4px solid #1986b8", borderRadius: "10px", padding: "16px", boxShadow: "0 2px 4px rgba(0,0,0,0.02)", textAlign: "left" }}>
-            <span style={{ fontSize: "14px", color: "#718096", fontWeight: "600" }}>📦 Total Cakes Sold</span>
-            <h2 style={{ margin: "8px 0 0 0", color: "#1986b8", fontSize: "28px" }}>{totalItemsSold} pcs</h2>
-          </div>
-
+      {/* 🟢 Right Order List Table */}
+      <div className="w-full lg:w-2/3 bg-white rounded-xl shadow-lg overflow-hidden border border-amber-700/20">
+        <div className="p-4 border-b flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <h3 className="text-lg font-bold text-amber-900">📋 Active Order List Table ({orders.length})</h3>
+          <input type="text" placeholder="🔍 Search customer or cake..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="px-4 py-1.5 border border-amber-700 rounded-full text-sm outline-none w-full md:w-56" />
         </div>
-
-        <h2 style={{ color: "#af631c", marginTop: 0, marginBottom: "20px" }}>📋 Order List ({orders.length})</h2>
-        
-        <div style={{ marginBottom: "20px" }}>
-          <input 
-            type="text" 
-            placeholder="🔍 Search by cake name..." 
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)} 
-            style={{ width: "50%", padding: "10px 15px", borderRadius: "20px", border: "1px solid #cbd5e0", outline: "none", boxShadow: "0 2px 4px rgba(0,0,0,0.02)" }}
-          />
-        </div>
-
-        {orders.length === 0 ? (
-          <p style={{ color: "#718096", fontStyle: "italic" }}>မှာယူထားတဲ့ ကိတ်မုန့်စာရင်း မရှိသေးပါဘူးဗျာ...</p>
-        ) : filteredOrders.length === 0 ? (
-          <p style={{ color: "#e53e3e", fontStyle: "italic" }}>"{searchQuery}" နဲ့ ကိုက်ညီတဲ့ ကိတ်မုန့် ရှာမတွေ့ပါဘူးဗျာ...</p>
-        ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse", backgroundColor: "#fffdfa", borderRadius: "8px", overflow: "hidden", boxShadow: "0 2px 5px rgba(0,0,0,0.05)" }}>
-            <thead>
-              <tr style={{ backgroundColor: "#67390b", color: "white", textAlign: "left" }}>
-                <th style={{ padding: "12px 16px" }}>Item Name</th>
-                <th style={{ padding: "12px 16px" }}>Price</th>
-                <th style={{ padding: "12px 16px" }}>Quantity</th>
-                <th style={{ padding: "12px 16px" }}>Total</th>
-                <th style={{ padding: "12px 16px" }}>Actions</th>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-amber-900 text-white uppercase text-xs">
+              <tr>
+                <th className="px-4 py-3">Customer Info</th>
+                <th className="px-4 py-3">Ordered Items</th>
+                <th className="px-4 py-3">Grand Total</th>
+                <th className="px-4 py-3 text-center">Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {filteredOrders.map((order, index) => (
-                <tr key={order.id} style={{ backgroundColor: index % 2 === 0 ? "#ffffff" : "#f7fafc", borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={{ padding: "12px 16px", fontWeight: "600", color: "#2d3748" }}>🍰 {order.cakename}</td>
-                  <td style={{ padding: "12px 16px", color: "#4a5568" }}>{order.price} MMK</td>
-                  <td style={{ padding: "12px 16px", color: "#4a5568" }}>{order.quantity} pcs</td>
-                  <td style={{ padding: "12px 16px", fontWeight: "bold", color: "#67390b" }}>{order.price * order.quantity} MMK</td>
-                  <td style={{ padding: "12px 16px", display: "flex", gap: "8px" }}>
-                    <button type="button" onClick={() => startEdit(order)} style={{ backgroundColor: "#1bba2b", color: "white", border: "none", padding: "6px 12px", borderRadius: "4px", cursor: "pointer", fontWeight: "bold", fontSize: "13px" }}>
-                      ✏️
-                    </button>
-                    <button type="button" onClick={() => deleteOrder(order.id)} style={{ backgroundColor: "#e53e3e", color: "white", border: "none", padding: "6px 12px", borderRadius: "4px", cursor: "pointer", fontWeight: "bold", fontSize: "13px" }}>
-                      ❌
-                    </button>
-                  </td>
+            <tbody className="divide-y divide-gray-100">
+              {filteredOrders.length > 0 ? (
+                filteredOrders.map((order) => (
+                  <tr key={order.id} className="hover:bg-amber-50/50 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-gray-800">{order.customerName}</div>
+                      <div className="text-xs text-gray-500">📞 {order.phone}</div>
+                      <div className="text-xs text-gray-400 mt-0.5 italic">📍 {order.address}</div>
+                      {order.note && <div className="text-xs text-amber-700 font-medium mt-0.5">📝 {order.note}</div>}
+                    </td>
+                    <td className="px-4 py-3">
+                      {order.items.map((it, idx) => (
+                        <div key={idx} className="font-medium text-gray-700">🍰 {it.name} (x{it.quantity})</div>
+                      ))}
+                    </td>
+                    <td className="px-4 py-3 font-black text-amber-900 text-base">{order.totalPrice.toLocaleString()} MMK</td>
+                    <td className="px-4 py-3 text-center">
+                      <div className="flex justify-center gap-2">
+                        <button onClick={() => startEdit(order)} className="p-1.5 bg-green-100 text-green-600 rounded-lg hover:bg-green-200 transition-all">✏️</button>
+                        <button onClick={() => setOrders(orders.filter(o => o.id !== order.id))} className="p-1.5 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-all">❌</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="4" className="px-6 py-10 text-center text-gray-400 italic">No matching orders found...</td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
-        )}
+        </div>
       </div>
 
     </div>
-);
+  );
 }
