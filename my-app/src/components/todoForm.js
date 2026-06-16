@@ -26,8 +26,8 @@ export default function TodoForm({ onTodoAdded }) {
       onTodoAdded(); 
     } catch (err) {
       setError(err.message); 
-  };
   }
+  };
   return (
     <form onSubmit={handleSubmit} className="mb-6">
       <div className="flex gap-2">
