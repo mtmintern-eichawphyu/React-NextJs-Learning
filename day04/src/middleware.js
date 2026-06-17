@@ -5,11 +5,15 @@ export function middleware(request){
 
     const {pathname} = request.nextUrl; //take url user want to go
 
-    if(!sessionId && pathname !== "/login"){
+    const isProtectedRoute = pathname === "/" || pathname.startsWith("/products");
+
+    const isLoginPage = pathname === "/login";
+
+    if(!sessionId && isProtectedRoute){
         return NextResponse.redirect(new URL("/login",request.url));
     }
 
-    if(sessionId && pathname === "/login"){
+    if(sessionId && isLoginPage){
         return NextResponse.redirect(new URL("/",request.url));
     }
 
@@ -18,6 +22,8 @@ export function middleware(request){
 
 export const config = {
     matcher:[
-        "/((?!api|_next/static|_next/image|favicon.ico).*)",
-    ],
+        '/',
+        '/products/:path*',
+        '/api/:path*',
+        '/login']
 }

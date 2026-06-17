@@ -1,107 +1,102 @@
 "use client";
-import { useState } from "react";
 
-export default function ProductForm() {
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [stock, setStock] = useState("");
-  const [message, setMessage] = useState("");
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { productSchema } from "@/lib/validations/product";
+import { api } from "@/lib/api";
+import { useRouter } from "next/navigation";
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+export default function ProductForm({ product }) {
+  console.log("Product data received in Form:", product);
 
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(productSchema),
+    values: product,
+  });
+
+  const router = useRouter();
+
+  const onSubmit = async (data) => {
     try {
-      const res = await fetch("/api/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          price: parseInt(price),
-          stock: parseInt(stock),
-        }),
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        setMessage("Successfully added new product");
-        setName("");
-        setPrice("");
-        setStock("");
+      if (product) {
+        await api.updateProduct(product.id, data); // Edit
+        alert("Updated successfully!");
       } else {
-        setMessage(`Error: ${data.message}`);
+        await api.createProduct(data); // Create
+        alert("Successfully added!");
+        reset();
       }
-    } catch (error) {
-      setMessage("Server Connection Lost!");
+      router.push("/");
+      router.refresh();
+    } catch (err) {
+      alert(err.message);
     }
   };
 
   return (
-    
-    <div className="w-full bg-white p-6 rounded-xl shadow-sm border border-[#E2EBE2]">
-      <h2 className="text-xl font-bold mb-4 text-[#2C3E2E]">Add New Product</h2>
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="bg-white p-8 rounded-2xl shadow-lg border border-gray-100 max-w-lg mx-auto space-y-5"
+    >
+      <h2 className="text-2xl font-bold text-[#2C3E2E] mb-2">
+        {product ? "Edit Product" : "Add New Product"}
+      </h2>
 
-      {message && (
-        <p
-          className={`mb-4 text-sm font-semibold p-2.5 rounded-lg text-center ${
-            message.startsWith("Error") || message.startsWith("Server")
-              ? "bg-red-50 text-red-600"
-              : "bg-[#EDF4ED] text-[#3B543E]" 
-          }`}
-        >
-          {message}
-        </p>
-      )}
+      <div>
+        <label className="block text-sm font-medium text-gray-600 mb-1">
+          Item Name
+        </label>
+        <input
+          {...register("name")}
+          placeholder="e.g. Coffee Beans"
+          className="w-full border border-gray-200 rounded-lg p-3 focus:ring-2 focus:ring-[#4A6B4E] outline-none"
+        />
+        {errors.name && (
+          <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>
+        )}
+      </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Item Input */}
+      <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-semibold text-[#4A6B4E]">Item Name</label>
+          <label className="block text-sm font-medium text-gray-600 mb-1">
+            Price
+          </label>
           <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="mt-1 block w-full rounded-lg border-[#C6D4C6] shadow-sm focus:border-[#4A6B4E] focus:ring-[#4A6B4E] p-2.5 border text-black bg-[#FAFBFB] outline-none transition"
-            placeholder="e.g. Premium Matcha Powder"
-            required
-          />
-        </div>
-
-        {/* Price Input */}
-        <div>
-          <label className="block text-sm font-semibold text-[#4A6B4E]">Price (MMK)</label>
-          <input
+            {...register("price", { valueAsNumber: true })}
             type="number"
-            step="1"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            className="mt-1 block w-full rounded-lg border-[#C6D4C6] shadow-sm focus:border-[#4A6B4E] focus:ring-[#4A6B4E] p-2.5 border text-black bg-[#FAFBFB] outline-none transition"
-            placeholder="0"
-            required
+            className="w-full border border-gray-200 rounded-lg p-3 focus:ring-2 focus:ring-[#4A6B4E] outline-none"
           />
+          {errors.price && (
+            <p className="text-red-500 text-xs mt-1">{errors.price.message}</p>
+          )}
         </div>
-
-        {/* Stock Input */}
         <div>
-          <label className="block text-sm font-semibold text-[#4A6B4E]">Stock</label>
+          <label className="block text-sm font-medium text-gray-600 mb-1">
+            Stock
+          </label>
           <input
+            {...register("stock", { valueAsNumber: true })}
             type="number"
-            value={stock}
-            onChange={(e) => setStock(e.target.value)}
-            className="mt-1 block w-full rounded-lg border-[#C6D4C6] shadow-sm focus:border-[#4A6B4E] focus:ring-[#4A6B4E] p-2.5 border text-black bg-[#FAFBFB] outline-none transition"
-            placeholder="0"
-            required
+            className="w-full border border-gray-200 rounded-lg p-3 focus:ring-2 focus:ring-[#4A6B4E] outline-none"
           />
+          {errors.stock && (
+            <p className="text-red-500 text-xs mt-1">{errors.stock.message}</p>
+          )}
         </div>
+      </div>
 
-        {/* Submit Button */}
-        <button
-          type="submit"
-          className="w-full bg-[#4A6B4E] text-white py-2.5 px-4 rounded-lg hover:bg-[#3B543E] active:bg-[#2C3E2E] transition duration-200 font-semibold shadow-sm shadow-[#4A6B4E]/20"
-        >
-          Save Product
-        </button>
-      </form>
-    </div>
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        className="w-full bg-[#4A6B4E] hover:bg-[#3B543E] text-white font-bold py-3 rounded-lg transition-all shadow-md mt-4"
+      >
+        {isSubmitting ? "Saving..." : "Save"}
+      </button>
+    </form>
   );
 }
