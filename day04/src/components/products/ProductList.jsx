@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
-import UsageForm from "@/components/products/UsageForm";
 
 export default function ProductList() {
   const [products, setProducts] = useState([]);

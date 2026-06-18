@@ -1,18 +1,23 @@
-import {
-    getProductsRepo,
-    createProductRepo,
-    deleteProductRepo,
-    getProductByIdRepo,
+import { 
+    getProductsRepo, 
+    createProductRepo, 
+    deleteProductRepo, 
+    getProductByIdRepo, 
     updateProductRepo, 
-    createUsageRecord
+    createUsageRecord,
+    getStockData,
+    getAllUsageLogs,
+    deleteUsageLog,
+    getProductsWithCurrentStock
 } from "@/repositories/product.repo";
 
-export async function getProducts(){
+export async function getProducts() {
     try {
-    return await getProductsRepo();
-  } catch (error) {
-    console.error("Service Layer Error:", error); 
-  }
+        return await getProductsRepo();
+    } catch (error) {
+        console.error("Service Layer Error:", error);
+        throw error;
+    }
 }
 
 export async function getProductById(id) {
@@ -22,7 +27,6 @@ export async function getProductById(id) {
 
 export async function updateProduct(id, name, price, stock) {
     if (!id) throw new Error("Product ID is required!");
-    
     if (!name || name.trim() === "") throw new Error("Fill product name!");
     if (typeof price !== "number" || price <= 0) throw new Error("Price must be > 0!");
     if (typeof stock !== "number" || stock < 0) throw new Error("Stock cannot be negative!");
@@ -30,39 +34,39 @@ export async function updateProduct(id, name, price, stock) {
     return await updateProductRepo(id, name, price, stock);
 }
 
-export async function createProduct(name,price,stock){
-    if(!name || name.trim() === ""){
-        throw new Error ("Fill product name!");
-    }
+export async function createProduct(name, price, stock) {
+    if (!name || name.trim() === "") throw new Error("Fill product name!");
+    if (typeof price !== "number" || price <= 0) throw new Error("Price must be number that is larger than 0!");
+    if (typeof stock !== "number" || stock < 0) throw new Error("Stock must be number that should not be negative!");
 
-    if(typeof price !== "number" || price<=0){
-        throw new Error("Price must be number that is larger than 0!")
-    }
-
-    if(typeof stock !=="number" || stock<0){
-        throw new Error("Stock must be number that should not be negative!")
-    }
-
-    return await createProductRepo(name,price,stock);
+    return await createProductRepo(name, price, stock);
 }
 
-export async function deleteProduct(id){
-    const isDeleted = await deleteProductRepo(id);
-    return isDeleted;
+export async function deleteProduct(id) {
+    return await deleteProductRepo(id);
 }
 
 export async function recordUsage(productId, quantity) {
-    const [purchaseRes] = await db.query("SELECT SUM(quantity) as totalPurchased FROM purchases WHERE product_id = ?", [productId]);
-    const [usageRes] = await db.query("SELECT SUM(quantity_used) as totalUsed FROM product_usage WHERE product_id = ?", [productId]);
-
-    const totalPurchased = purchaseRes[0].totalPurchased || 0;
-    const totalUsed = usageRes[0].totalUsed || 0;
-    
+    const stockData = await getStockData(productId);
+    const totalPurchased = stockData.totalPurchased || 0;
+    const totalUsed = stockData.totalUsed || 0;
     const currentStock = totalPurchased - totalUsed;
 
     if (currentStock < quantity) {
         throw new Error("Insufficient stock to use");
     }
+    const remainingStock = currentStock - quantity;
+    return await createUsageRecord(productId, quantity,remainingStock);
+}
 
-    await createUsageRecord(productId, quantity, currentStock - quantity);
+export async function getUsageLogs() {
+    return await getAllUsageLogs();
+}
+
+export async function removeUsage(id, productId, quantity) {
+    return await deleteUsageLog(id, productId, quantity);
+}
+
+export async function getProductsForUsage() {
+    return await getProductsWithCurrentStock();
 }

@@ -38,4 +38,15 @@ export const api = {
     });
     return res.json();
   },
+
+  async recordUsage(productId, quantity) {
+    const res = await fetch(`${BASE_URL}/api/usage`, { // သီးခြား route တစ်ခု ခေါ်ပါ
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productId, quantity }),
+    });
+    if (!res.ok) throw new Error("Failed to record usage");
+    return res.json();
+  },
 };
+
